@@ -1,7 +1,7 @@
 
 #import <Cocoa/Cocoa.h>
 #import <zlib.h>
-
+#import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 #pragma mark - Paper Model
 
@@ -139,6 +139,8 @@
     self.ppdFiles = [NSMutableArray array];
     self.papers = [NSMutableArray array];
 
+    [self createApplicationMenu];
+
     [self scanPPDFiles];
     [self createWindow];
 }
@@ -148,7 +150,32 @@
     return YES;
 }
 
+- (void)createApplicationMenu
+{
+    NSMenu *mainMenu = [[NSMenu alloc] init];
 
+    NSMenuItem *appMenuItem =
+        [[NSMenuItem alloc] init];
+
+    [mainMenu addItem:appMenuItem];
+
+    NSMenu *appMenu =
+        [[NSMenu alloc] init];
+
+    NSMenuItem *quitItem =
+        [[NSMenuItem alloc]
+            initWithTitle:@"PPD Viewer を終了"
+                   action:@selector(terminate:)
+            keyEquivalent:@"q"];
+
+    quitItem.target = NSApp;
+
+    [appMenu addItem:quitItem];
+
+    appMenuItem.submenu = appMenu;
+
+    NSApp.mainMenu = mainMenu;
+}
 #pragma mark - File Search
 
 - (void)scanPPDFiles
@@ -494,7 +521,7 @@
 - (void)createWindow
 {
     self.window = [[PPDWindow alloc]
-                   initWithContentRect:NSMakeRect(0, 0, 1120, 720)
+                   initWithContentRect:NSMakeRect(0, 0, 820, 640)
                              styleMask:(NSWindowStyleMaskTitled |
                                         NSWindowStyleMaskClosable |
                                         NSWindowStyleMaskMiniaturizable)
@@ -503,12 +530,12 @@
 
     self.window.title = @"PPD Viewer";
 
-    self.window.minSize = NSMakeSize(1120, 720);
-    self.window.maxSize = NSMakeSize(1120, 720);
+    self.window.minSize = NSMakeSize(820, 640);
+    self.window.maxSize = NSMakeSize(820, 640);
 
     NSSplitView *splitView =
         [[NSSplitView alloc]
-            initWithFrame:NSMakeRect(0, 56, 1120, 664)];
+            initWithFrame:NSMakeRect(0, 56, 820, 584)];
 
     splitView.vertical = YES;
     splitView.dividerStyle = NSSplitViewDividerStyleThin;
@@ -516,10 +543,10 @@
         NSViewWidthSizable | NSViewHeightSizable;
 
     NSView *leftView =
-        [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 320, 664)];
+        [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 250, 584)];
 
     NSView *rightView =
-        [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 800, 664)];
+        [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 570, 584)];
 
     [splitView addSubview:leftView];
     [splitView addSubview:rightView];
@@ -534,13 +561,13 @@
 
     NSView *footerView =
         [[NSView alloc]
-            initWithFrame:NSMakeRect(0, 0, 1120, 56)];
+            initWithFrame:NSMakeRect(0, 0, 820, 56)];
 
     footerView.autoresizingMask = NSViewWidthSizable;
 
     NSBox *separator =
         [[NSBox alloc]
-            initWithFrame:NSMakeRect(0, 55, 1120, 1)];
+            initWithFrame:NSMakeRect(0, 55, 820, 1)];
 
     separator.boxType = NSBoxSeparator;
 
@@ -551,14 +578,14 @@
                            target:self
                            action:@selector(copySelectedPaper:)];
 
-    copyButton.frame = NSMakeRect(820, 12, 110, 32);
+    copyButton.frame = NSMakeRect(520, 12, 110, 32);
 
     NSButton *saveButton =
         [NSButton buttonWithTitle:@"テキスト保存"
                            target:self
                            action:@selector(savePaperList:)];
 
-    saveButton.frame = NSMakeRect(940, 12, 150, 32);
+    saveButton.frame = NSMakeRect(640, 12, 150, 32);
 
     [footerView addSubview:copyButton];
     [footerView addSubview:saveButton];
@@ -622,7 +649,7 @@
 
     self.paperScrollView =
         [[NSScrollView alloc]
-            initWithFrame:NSMakeRect(0, 310, 800, 310)];
+            initWithFrame:NSMakeRect(0, 250, 560, 340)];
 
     self.paperScrollView.autoresizingMask =
         NSViewWidthSizable;
@@ -633,7 +660,7 @@
 
     self.paperTableView =
         [[NSTableView alloc]
-            initWithFrame:NSMakeRect(0, 0, 800, 330)];
+            initWithFrame:NSMakeRect(0, 0, 560, 240)];
 
     self.paperTableView.dataSource = self;
     self.paperTableView.delegate = self;
@@ -685,11 +712,11 @@
     NSTextField *title =
         [NSTextField labelWithString:@"用紙イメージ"];
 
-    title.frame = NSMakeRect(10, 280, 300, 20);
+    title.frame = NSMakeRect(10, 240, 300, 20);
 
     self.previewView =
         [[PaperPreviewView alloc]
-            initWithFrame:NSMakeRect(0, 10, 800, 260)];
+            initWithFrame:NSMakeRect(0, 10, 560, 220)];
 
     self.previewView.autoresizingMask =
         NSViewWidthSizable;
@@ -947,7 +974,8 @@
 
     NSSavePanel *panel = [NSSavePanel savePanel];
     panel.nameFieldStringValue = fileName;
-    panel.allowedFileTypes = @[@"tsv"];
+
+    panel.allowedContentTypes = @[UTTypeTabSeparatedText];
     panel.canCreateDirectories = YES;
 
     if ([panel runModal] != NSModalResponseOK || !panel.URL) {
