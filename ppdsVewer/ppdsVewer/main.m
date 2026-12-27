@@ -31,7 +31,15 @@
 @property CGFloat paperWidth;
 @property CGFloat paperHeight;
 
+@property CGFloat marginLeft;
+@property CGFloat marginBottom;
+@property CGFloat marginRight;
+@property CGFloat marginTop;
+
+@property BOOL hasImageableArea;
+
 @end
+
 
 @implementation PaperPreviewView
 
@@ -46,35 +54,182 @@
         return;
     }
 
-    CGFloat margin = 35.0;
+    // 左側に用紙図、右側に寸法・余白情報を表示する
+    CGFloat diagramWidth = MIN(190.0, self.bounds.size.width * 0.38);
+    CGFloat diagramMargin = 12.0;
 
-    NSRect area = NSInsetRect(self.bounds, margin, margin);
-
-    CGFloat scale = MIN(area.size.width / self.paperWidth,
-                        area.size.height / self.paperHeight);
-
-    CGFloat w = self.paperWidth * scale;
-    CGFloat h = self.paperHeight * scale;
-
-    NSRect paperRect = NSMakeRect(
-        NSMidX(self.bounds) - w / 2.0,
-        NSMidY(self.bounds) - h / 2.0,
-        w,
-        h
+    NSRect diagramArea = NSMakeRect(
+        diagramMargin,
+        diagramMargin,
+        diagramWidth - diagramMargin * 2.0,
+        self.bounds.size.height - diagramMargin * 2.0
     );
 
+    CGFloat maxPaperWidth = diagramArea.size.width - 12.0;
+    CGFloat maxPaperHeight = diagramArea.size.height - 32.0;
+
+    CGFloat scale = MIN(maxPaperWidth / self.paperWidth,
+                        maxPaperHeight / self.paperHeight);
+
+    CGFloat paperW = self.paperWidth * scale;
+    CGFloat paperH = self.paperHeight * scale;
+
+    NSRect paperRect = NSMakeRect(
+        NSMidX(diagramArea) - paperW / 2.0,
+        NSMidY(diagramArea) - paperH / 2.0 - 5.0,
+        paperW,
+        paperH
+    );
+
+    // 用紙
     [[NSColor whiteColor] setFill];
     NSRectFill(paperRect);
 
     [[NSColor secondaryLabelColor] setStroke];
 
-    NSBezierPath *path = [NSBezierPath bezierPathWithRect:paperRect];
-    path.lineWidth = 1.0;
-    [path stroke];
+    NSBezierPath *paperPath =
+        [NSBezierPath bezierPathWithRect:paperRect];
+
+    paperPath.lineWidth = 1.0;
+    [paperPath stroke];
+
+    // 印刷可能領域
+    if (self.hasImageableArea) {
+
+        CGFloat left = MAX(0.0, self.marginLeft);
+        CGFloat right = MAX(0.0, self.marginRight);
+        CGFloat bottom = MAX(0.0, self.marginBottom);
+        CGFloat top = MAX(0.0, self.marginTop);
+
+        CGFloat printableW =
+            paperW - (left + right) * scale;
+
+        CGFloat printableH =
+            paperH - (bottom + top) * scale;
+
+        if (printableW > 0 && printableH > 0) {
+
+            NSRect printableRect = NSMakeRect(
+                paperRect.origin.x + left * scale,
+                paperRect.origin.y + bottom * scale,
+                printableW,
+                printableH
+            );
+
+            [[NSColor.systemBlueColor colorWithAlphaComponent:0.10] setFill];
+            NSRectFill(printableRect);
+
+            NSBezierPath *printablePath =
+                [NSBezierPath bezierPathWithRect:printableRect];
+
+            CGFloat dash[] = {4.0, 3.0};
+
+            [[NSColor.systemBlueColor colorWithAlphaComponent:0.75] setStroke];
+
+            printablePath.lineWidth = 1.0;
+            [printablePath setLineDash:dash count:2 phase:0.0];
+            [printablePath stroke];
+        }
+    }
+
+    // 表示用の文字属性
+    NSDictionary *normalAttributes = @{
+        NSFontAttributeName: [NSFont systemFontOfSize:11.0],
+        NSForegroundColorAttributeName: [NSColor labelColor]
+    };
+
+    NSDictionary *smallAttributes = @{
+        NSFontAttributeName: [NSFont systemFontOfSize:10.0],
+        NSForegroundColorAttributeName: [NSColor secondaryLabelColor]
+    };
+
+    // 用紙幅（図の上）
+    CGFloat widthMM = self.paperWidth * 25.4 / 72.0;
+
+    NSString *widthText =
+        [NSString stringWithFormat:@"幅 %.1f mm / %.1f pt",
+         widthMM, self.paperWidth];
+
+    NSSize widthTextSize = [widthText sizeWithAttributes:smallAttributes];
+
+    [widthText drawAtPoint:NSMakePoint(
+        NSMidX(paperRect) - widthTextSize.width / 2.0,
+        NSMaxY(paperRect) + 7.0
+    ) withAttributes:smallAttributes];
+
+    // 右側の情報欄
+    CGFloat infoX = diagramWidth + 8.0;
+    CGFloat infoY = NSMaxY(self.bounds) - 20.0;
+    CGFloat lineHeight = 19.0;
+
+    NSString *(^mmPt)(CGFloat) = ^NSString *(CGFloat value) {
+        return [NSString stringWithFormat:@"%.1f mm / %.1f pt",
+                value * 25.4 / 72.0, value];
+    };
+
+    [@"用紙サイズ" drawAtPoint:NSMakePoint(infoX, infoY)
+                withAttributes:normalAttributes];
+
+    infoY -= lineHeight;
+
+    NSString *heightText =
+        [NSString stringWithFormat:@"高さ %@", mmPt(self.paperHeight)];
+
+    [heightText drawAtPoint:NSMakePoint(infoX, infoY)
+             withAttributes:smallAttributes];
+
+    infoY -= lineHeight + 5.0;
+
+    [@"余白（mm / pt）" drawAtPoint:NSMakePoint(infoX, infoY)
+                     withAttributes:normalAttributes];
+
+    infoY -= lineHeight;
+
+    if (self.hasImageableArea) {
+
+        NSArray<NSString *> *marginTexts = @[
+            [NSString stringWithFormat:@"上　%@", mmPt(self.marginTop)],
+            [NSString stringWithFormat:@"右　%@", mmPt(self.marginRight)],
+            [NSString stringWithFormat:@"下　%@", mmPt(self.marginBottom)],
+            [NSString stringWithFormat:@"左　%@", mmPt(self.marginLeft)]
+        ];
+
+        for (NSString *text in marginTexts) {
+            [text drawAtPoint:NSMakePoint(infoX, infoY)
+               withAttributes:smallAttributes];
+            infoY -= lineHeight;
+        }
+    }
+    else {
+        [@"余白情報なし" drawAtPoint:NSMakePoint(infoX, infoY)
+                       withAttributes:smallAttributes];
+    }
+
+    // 凡例
+    if (self.hasImageableArea) {
+
+        infoY -= lineHeight + 5.0;
+
+        NSRect legendRect = NSMakeRect(infoX, infoY + 2.0, 10.0, 10.0);
+
+        [[NSColor.systemBlueColor colorWithAlphaComponent:0.10] setFill];
+        NSRectFill(legendRect);
+
+        NSBezierPath *legendPath =
+            [NSBezierPath bezierPathWithRect:legendRect];
+
+        CGFloat dash[] = {3.0, 2.0};
+
+        [[NSColor.systemBlueColor colorWithAlphaComponent:0.75] setStroke];
+        [legendPath setLineDash:dash count:2 phase:0.0];
+        [legendPath stroke];
+
+        [@"印刷可能領域" drawAtPoint:NSMakePoint(infoX + 16.0, infoY)
+                       withAttributes:smallAttributes];
+    }
 }
 
 @end
-
 
 #pragma mark - PPD Window
 
@@ -872,8 +1027,19 @@
     self.previewView.paperWidth = paper.width;
     self.previewView.paperHeight = paper.height;
 
+    self.previewView.hasImageableArea = paper.hasImageableArea;
+
+    self.previewView.marginLeft = paper.left;
+    self.previewView.marginBottom = paper.bottom;
+    self.previewView.marginRight = paper.right;
+    self.previewView.marginTop = paper.top;
+
     [self.previewView setNeedsDisplay:YES];
 }
+
+
+
+
 
 
 #pragma mark - TSV Export
